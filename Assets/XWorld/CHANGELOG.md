@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- 新增 `World` 模块（`Runtime/World/`）：世界构建编排的步骤契约 `IWorldBuildStep`、共享上下文
+  `WorldBuildContext`、执行报告 `WorldBuildReport` 与按依赖排序的 `WorldBuildPipeline`。根因：五个底座资产
+  各自都有「什么时候该重算」的入口，但彼此不知道对方的产出，构建顺序只能靠人记；先把顺序与契约固化成
+  可测试的代码，适配器才有落点。排序在每次执行时计算，同层保持注册顺序，依赖缺失 / 重复 / 成环在动手前
+  就报错。
+
 ### Changed
 
 - **项目定位**：从「与具体游戏无关的正交基础设施与编排原语」改为「以 MapMagic 2、Digger Pro、MicroSplat、
