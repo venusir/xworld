@@ -90,6 +90,7 @@ XWorld 是 Unity 的 UPM 包：一套**以五个世界创建资产为底座**的
 | 模块 | 目录 | 命名空间 | 说明 |
 |---|---|---|---|
 | World | `Runtime/World/` | `Venusy609.XWorld.World` | 世界构建编排：步骤契约、依赖排序、构建报告 |
+| Integrations | `Runtime/Integrations/` | `Venusy609.XWorld.Integrations.*` | 五个底座资产的可选适配器程序集（骨架，默认不编译） |
 
 新增模块时同步本表；「主要功能」「可替换的实现」「可配置项」三张表在第一个模块落地时补上。
 

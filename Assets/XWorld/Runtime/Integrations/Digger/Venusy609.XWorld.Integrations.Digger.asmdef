@@ -1,0 +1,12 @@
+{
+  "name": "Venusy609.XWorld.Integrations.Digger",
+  "references": [
+    "Venusy609.XWorld"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "XWORLD_DIGGER"
+  ]
+}

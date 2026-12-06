@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   地表外观 / 寻路图，`WorldRegion` 承载影响区域，`IRebuildTarget` 声明自己关心哪类产物。同一目标同一
   类别的多次失效在 flush 前合并为一次（区域取并集），目标之间互不阻塞，重建中再次失效顺延到下一轮。
   根因：挖洞后「地表图 + 寻路图」都该更新，逐个立刻重算是 N 倍开销，且目标互相触发会成环。
+- 新增 `Runtime/Integrations/`：五个底座资产各一个**可选适配器程序集**（`Venusy609.XWorld.Integrations.MapMagic`
+  / `.Digger` / `.MicroSplat` / `.Enviro` / `.AStar`），`autoReferenced: false` 且由 `XWORLD_*` 定义符号
+  控制编译，默认不参与编译。根因：五个资产是消费方自备的商业资产，若中立面直接引用它们，没装资产的工程
+  引用本包就会编译失败；先固定「一个资产一个程序集」的形状，代码等宿主工程与资产版本确定后再写。
+  各目录 README 记录了启用步骤与「资产没有 asmdef 时需先包一层程序集」的前提。
 
 ### Changed
 
