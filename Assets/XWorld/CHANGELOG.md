@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   各自都有「什么时候该重算」的入口，但彼此不知道对方的产出，构建顺序只能靠人记；先把顺序与契约固化成
   可测试的代码，适配器才有落点。排序在每次执行时计算，同层保持注册顺序，依赖缺失 / 重复 / 成环在动手前
   就报错。
+- 新增 `WorldRebuildScheduler`：跨资产失效的信号合并与分发。`WorldInvalidation` 区分地形高度 / 洞 /
+  地表外观 / 寻路图，`WorldRegion` 承载影响区域，`IRebuildTarget` 声明自己关心哪类产物。同一目标同一
+  类别的多次失效在 flush 前合并为一次（区域取并集），目标之间互不阻塞，重建中再次失效顺延到下一轮。
+  根因：挖洞后「地表图 + 寻路图」都该更新，逐个立刻重算是 N 倍开销，且目标互相触发会成环。
 
 ### Changed
 
