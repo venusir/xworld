@@ -1,0 +1,10 @@
+{
+    "name": "Venusy609.XWorld.Editor",
+    "references": [
+        "Venusy609.XWorld"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": []
+}

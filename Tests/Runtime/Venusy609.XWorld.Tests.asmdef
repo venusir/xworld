@@ -1,0 +1,11 @@
+{
+    "name": "Venusy609.XWorld.Tests",
+    "references": [
+        "Venusy609.XWorld"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": []
+}

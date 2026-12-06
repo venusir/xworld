@@ -1,0 +1,14 @@
+{
+    "name": "Venusy609.XWorld.Editor.Tests",
+    "references": [
+        "Venusy609.XWorld",
+        "Venusy609.XWorld.Editor"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": []
+}

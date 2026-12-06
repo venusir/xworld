@@ -1,0 +1,42 @@
+# XWorld —— 编辑器侧的编码规范
+#
+# 分工：**.gitattributes 管的是仓库内容**（提交与检出时怎么归一），
+# **这一份管的是编辑器**（保存时按不按规范写）。两者不是替代关系。
+#
+# 它不进门禁，也没有守卫：本仓没有构建期分析器（无 Directory.Build.props / .ruleset /
+# .globalconfig，Unity 生成的 csproj 又被 git 忽略），所以这些键只被**编辑器里的工具**读取。
+# 坏了的表现是「编辑器不再按规范缩进」，不会静默产出错误产物。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# 缩进只钉确定的几类，不设全局默认值；JSON 刻意不钉——Unity 生成的 manifest 用 2 空格、
+# 包内 package.json 用 Tab，钉任何一种都会把另一种改成混排。不钉 = 保持现状。
+[*.cs]
+indent_style = space
+indent_size = 4
+# Allman 大括号、块级命名空间、using 按 System 在前排序；
+# 它们由编辑器里的 Roslyn 系工具读取，本仓没有构建期分析器，故不构成门禁。
+csharp_new_line_before_open_brace = all
+csharp_style_namespace_declarations = block_scoped
+dotnet_sort_system_directives_first = true
+
+[*.ps1]
+indent_style = space
+indent_size = 4
+
+# Windows 批处理保持 CRLF —— 镜像 .gitattributes（cmd.exe 对 LF 结尾的批处理有已知解析怪癖）
+[*.{bat,cmd}]
+end_of_line = crlf
+
+# Markdown：**行尾两个空格是硬换行**，trim 会改渲染。
+[*.md]
+trim_trailing_whitespace = false
+
+# Unity 自己写回的 YAML 文本：编辑器 trim 只会制造与 Unity 的来回报文（diff 噪声）
+[*.{unity,prefab,asset,meta,mat,anim,controller}]
+trim_trailing_whitespace = false
