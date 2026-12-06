@@ -3,14 +3,17 @@
     在宿主 Unity 工程里运行本包的测试（Unity batchmode）。
 
 .DESCRIPTION
-    本仓是 UPM 包（仓库根即包根），本身不能编译；测试需要一个宿主工程：
-      - 在 Packages/manifest.json 里用 "file:" 引用本仓路径；
+    默认宿主就是本仓：仓库根是一个可直接用 Unity 打开的工程，包在 Assets/XWorld/，
+    Packages/manifest.json 的 testables 已含 com.venusy609.xworld，所以测试随仓编译。
+
+    验证其它宿主工程时用 -ProjectPath 指定，该工程需：
+      - 在 Packages/manifest.json 里用 "file:" 指向本仓的 Assets/XWorld；
       - 在 manifest 的 "testables" 里加入 com.venusy609.xworld（否则包内 Tests 不编译）。
 
     门禁判据：全量 0 失败。本脚本不写固定例数，只报告实际统计。
 
 .PARAMETER ProjectPath
-    宿主 Unity 工程目录。省略时依次尝试 $env:XWORLD_TEST_PROJECT、本仓同级的 XWorld.TestRun/。
+    Unity 工程目录。省略时依次尝试 $env:XWORLD_TEST_PROJECT、本仓根（若它有 ProjectSettings/）。
 
 .PARAMETER Platform
     All（默认，先 EditMode 后 PlayMode）/ EditMode / PlayMode。
@@ -22,16 +25,17 @@
     按类名精确匹配，等价于 Filter '\.<类名>\.'。与 -Filter 互斥。
 
 .PARAMETER UnityPath
-    Unity.exe 路径。省略时依次尝试 $env:UNITY_PATH、工程 ProjectVersion.txt 对应的 Hub 安装。
+    Unity.exe 路径。省略时依次尝试 $env:UNITY_PATH、工程 ProjectVersion.txt 对应的安装
+    （Unity Hub 默认目录、Unity Hub 的 editors.json、非默认安装目录）。
 
 .PARAMETER TimeoutSeconds
     单次 Unity 运行的上限秒数，0 表示不设上限。超时后杀掉进程并以失败退出。
 
 .EXAMPLE
-    pwsh -File Tools/run-tests.ps1 -ProjectPath ..\XWorld.TestRun
+    pwsh -File Tools/run-tests.ps1
 
 .EXAMPLE
-    pwsh -File Tools/run-tests.ps1 -ProjectPath ..\XWorld.TestRun -Platform EditMode -Fixture WorldClockTests
+    pwsh -File Tools/run-tests.ps1 -Platform EditMode -Fixture WorldClockTests
 #>
 [CmdletBinding()]
 param(
@@ -47,7 +51,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $packageName = 'com.venusy609.xworld'
-$packageRoot = Split-Path -Parent $PSScriptRoot
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$packageRoot = Join-Path $repoRoot 'Assets/XWorld'
 
 if (-not [string]::IsNullOrWhiteSpace($Filter) -and -not [string]::IsNullOrWhiteSpace($Fixture)) {
     throw '-Filter 与 -Fixture 互斥，请只给一个。'
@@ -68,35 +73,61 @@ if (-not [string]::IsNullOrWhiteSpace($ProjectPath)) {
     $project = Resolve-ProjectPath $ProjectPath '-ProjectPath'
 } elseif (-not [string]::IsNullOrWhiteSpace($env:XWORLD_TEST_PROJECT)) {
     $project = Resolve-ProjectPath $env:XWORLD_TEST_PROJECT '$env:XWORLD_TEST_PROJECT'
-} else {
-    $candidate = Join-Path (Split-Path -Parent $packageRoot) 'XWorld.TestRun'
-    if (Test-Path -LiteralPath (Join-Path $candidate 'ProjectSettings/ProjectVersion.txt')) {
-        $project = $candidate
-    }
+} elseif (Test-Path -LiteralPath (Join-Path $repoRoot 'ProjectSettings/ProjectVersion.txt')) {
+    $project = (Resolve-Path -LiteralPath $repoRoot).Path
 }
 
 if ($null -eq $project) {
-    Write-Host '找不到宿主 Unity 工程。' -ForegroundColor Red
-    Write-Host '本仓是 UPM 包，不能直接编译测试；请准备一个宿主工程并用 -ProjectPath 指定，例如：' -ForegroundColor Red
-    Write-Host '  pwsh -File Tools/run-tests.ps1 -ProjectPath ..\XWorld.TestRun' -ForegroundColor Red
-    Write-Host '宿主工程要求：Packages/manifest.json 用 "file:" 引用本仓，并在 testables 里加入 com.venusy609.xworld。' -ForegroundColor Red
+    Write-Host '找不到 Unity 工程。' -ForegroundColor Red
+    Write-Host '本仓根应当是一个 Unity 工程（含 ProjectSettings/）；若已被裁剪，请用 -ProjectPath 指定宿主工程：' -ForegroundColor Red
+    Write-Host '  pwsh -File Tools/run-tests.ps1 -ProjectPath ..\SomeHostProject' -ForegroundColor Red
+    Write-Host '外部宿主工程要求：Packages/manifest.json 用 "file:" 指向本仓的 Assets/XWorld，并在 testables 里加入 com.venusy609.xworld。' -ForegroundColor Red
     exit 2
 }
 
-# 宿主工程的 manifest 必须把本包列进 testables，否则包内 Tests 不参与编译。
+$isRepoProject = ((Resolve-Path -LiteralPath $project).Path -eq (Resolve-Path -LiteralPath $repoRoot).Path)
+
+# 本仓工程的 manifest 已登记本包；外部宿主工程必须自行登记 testables，否则包内 Tests 不编译。
 $manifestPath = Join-Path $project 'Packages/manifest.json'
 if (-not (Test-Path -LiteralPath $manifestPath)) {
-    throw "宿主工程缺少 Packages/manifest.json：$manifestPath"
+    throw "工程缺少 Packages/manifest.json：$manifestPath"
 }
 $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $testables = @($manifest.testables)
 if ($testables -notcontains $packageName) {
+    if ($isRepoProject) {
+        throw "本仓 Packages/manifest.json 的 testables 未包含 '$packageName'：包内测试不会编译"
+    }
     throw "宿主工程的 testables 未包含 '$packageName'，包内测试不会编译：$manifestPath"
 }
 
+# Unity 安装位置：Hub 默认目录、Hub 记录的安装、以及常见的手动安装目录。
+$installRoots = [System.Collections.Generic.List[string]]::new()
+foreach ($root in @(
+        'C:\Program Files\Unity\Hub\Editor'
+        'C:\Program Files\Unity Hub\Editor'
+        'C:\Program Files\Unity'
+        'D:\Program Files\Unity'
+    )) {
+    if (-not $installRoots.Contains($root)) { $installRoots.Add($root) }
+}
+$editorsJson = Join-Path $env:APPDATA 'UnityHub/editors.json'
+if (Test-Path -LiteralPath $editorsJson) {
+    try {
+        $editors = Get-Content -LiteralPath $editorsJson -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($entry in $editors.data.PSObject.Properties) {
+            $location = [string]$entry.Value.location
+            if ([string]::IsNullOrWhiteSpace($location)) { continue }
+            $parent = [System.IO.Path]::GetDirectoryName([System.IO.Path]::GetDirectoryName([System.IO.Path]::GetDirectoryName($location)))
+            if ($null -ne $parent -and -not $installRoots.Contains($parent)) { $installRoots.Add($parent) }
+        }
+    } catch {
+        Write-Host "警告：无法解析 Unity Hub 的 editors.json（$editorsJson）：$($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
 function Resolve-Unity {
-    param([string]$explicitPath, [string]$projectPath)
-    if (-not [string]::IsNullOrWhiteSpace($explicitPath)) {
+    param([string]$explicitPath, [string]$projectPath)    if (-not [string]::IsNullOrWhiteSpace($explicitPath)) {
         if (-not (Test-Path -LiteralPath $explicitPath)) { throw "UnityPath 不存在：$explicitPath" }
         return $explicitPath
     }
@@ -112,19 +143,19 @@ function Resolve-Unity {
         if ($null -ne $line) { $versions += $line.Matches[0].Groups[1].Value }
     }
 
-    foreach ($root in 'C:\Program Files\Unity\Hub\Editor', 'C:\Program Files\Unity Hub\Editor') {
+    foreach ($root in $installRoots) {
         if (-not (Test-Path -LiteralPath $root)) { continue }
         $versions += @(Get-ChildItem -LiteralPath $root -Directory | ForEach-Object { $_.Name })
     }
 
-    foreach ($version in $versions) {
-        foreach ($root in 'C:\Program Files\Unity\Hub\Editor', 'C:\Program Files\Unity Hub\Editor') {
+    foreach ($version in ($versions | Select-Object -Unique)) {
+        foreach ($root in $installRoots) {
             $candidate = Join-Path $root "$version/Editor/Unity.exe"
             if (Test-Path -LiteralPath $candidate) { return $candidate }
         }
     }
 
-    throw '找不到 Unity.exe：请用 -UnityPath 指定，或把 Unity 安装到默认的 Hub 目录。'
+    throw "找不到 Unity.exe：请用 -UnityPath 指定，或设置 `$env:UNITY_PATH。已找过：$($installRoots -join '; ')"
 }
 
 $unity = Resolve-Unity $UnityPath $project

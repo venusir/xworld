@@ -4,16 +4,17 @@
 
 .DESCRIPTION
     检查项（任一失败即退出码 1）：
-      1. package.json 必填字段、SemVer、unity 版本
-      2. asmdef 可解析、名称非空、references 指向本包内的程序集或已登记的外部程序集
-      3. 资源 .meta 完备（~ 目录与点开头条目除外），且没有孤儿 .meta
-      4. 已跟踪文本文件是 LF
-      5. README / AGENTS / CLAUDE / Documentation~ 的相对链接能落盘
-      6. CHANGELOG 结构
-      7. Samples~ 下的示例已登记（仅有说明文件的示例只告警）
+      1. 仓库工程：ProjectSettings/ProjectVersion.txt、Packages/manifest.json 的 testables 含本包
+      2. package.json 必填字段、SemVer、unity 版本
+      3. asmdef 可解析、名称非空、references 指向本包内的程序集或已登记的外部程序集
+      4. 资源 .meta 完备（~ 目录与点开头条目除外），且没有孤儿 .meta
+      5. 已跟踪文本文件是 LF
+      6. 包根与仓库根的 Markdown 相对链接能落盘
+      7. CHANGELOG 结构
+      8. Samples~ 下的示例已登记（仅有说明文件的示例只告警）
 
 .PARAMETER PackageRoot
-    包根目录，默认是本脚本所在 Tools/ 的上一级（即仓库根）。
+    包根目录，默认是仓库根的 Assets/XWorld（不存在时退回仓库根）。
 
 .EXAMPLE
     pwsh -File Tools/check-package.ps1
@@ -25,8 +26,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+$repoRoot = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).Path
 if ([string]::IsNullOrWhiteSpace($PackageRoot)) {
-    $PackageRoot = Split-Path -Parent $PSScriptRoot
+    $defaultPackageRoot = Join-Path $repoRoot 'Assets/XWorld'
+    $PackageRoot = if (Test-Path -LiteralPath $defaultPackageRoot) { $defaultPackageRoot } else { $repoRoot }
 }
 $root = (Resolve-Path -LiteralPath $PackageRoot).Path
 
@@ -44,7 +47,18 @@ function Get-RelativePath([string]$full) {
     return [System.IO.Path]::GetRelativePath($root, $full).Replace('\', '/')
 }
 
-# ---------------------------------------------------------------- 1. package.json
+# ---------------------------------------------------------------- 1. 仓库工程
+# 仓库根必须是可直接用 Unity 打开的工程；包测试只在 testables 登记后才编译（见 §2 末尾）。
+$projectVersionPath = Join-Path $repoRoot 'ProjectSettings/ProjectVersion.txt'
+if (-not (Test-Path -LiteralPath $projectVersionPath)) {
+    Add-Problem '缺少 ProjectSettings/ProjectVersion.txt：仓库根不是可被 Unity 打开的工程'
+}
+$repoManifestPath = Join-Path $repoRoot 'Packages/manifest.json'
+if (-not (Test-Path -LiteralPath $repoManifestPath)) {
+    Add-Problem '缺少 Packages/manifest.json：仓库根不是可被 Unity 打开的工程'
+}
+
+# ---------------------------------------------------------------- 2. package.json
 $packageJsonPath = Join-Path $root 'package.json'
 if (-not (Test-Path -LiteralPath $packageJsonPath)) {
     Add-Problem '缺少 package.json'
@@ -85,9 +99,22 @@ if ($null -ne $manifest) {
             Add-Problem "package.json 的 unity '$( $manifest.unity )' 低于本包基线 6000.3"
         }
     }
+
+    if (Test-Path -LiteralPath $repoManifestPath) {
+        $testables = @()
+        try {
+            $repoManifest = Get-Content -LiteralPath $repoManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($null -ne $repoManifest.testables) { $testables = @($repoManifest.testables | ForEach-Object { [string]$_ }) }
+        } catch {
+            Add-Problem "Packages/manifest.json 不是合法 JSON：$($_.Exception.Message)"
+        }
+        if (-not [string]::IsNullOrWhiteSpace([string]$manifest.name) -and $testables -notcontains [string]$manifest.name) {
+            Add-Problem "Packages/manifest.json 的 testables 未登记 '$($manifest.name)'：包内测试不会编译"
+        }
+    }
 }
 
-# ---------------------------------------------------------------- 2. asmdef
+# ---------------------------------------------------------------- 3. asmdef
 $asmdefFiles = @(Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.asmdef' |
     Where-Object { $_.FullName -notmatch '[\\/](\.|__)[^\\/]*' -and $_.FullName -notmatch '~[\\/]' })
 
@@ -125,7 +152,7 @@ foreach ($file in $asmdefFiles) {
     }
 }
 
-# ---------------------------------------------------------------- 3. .meta
+# ---------------------------------------------------------------- 4. .meta
 # Unity 只导入"不含点开头段、不含 ~ 结尾段"的路径；这些路径下的资源必须有 .meta。
 function Test-UnityImported([string]$relative) {
     foreach ($segment in ($relative -split '[\\/]')) {
@@ -165,20 +192,20 @@ foreach ($metaPath in $importedMetaPaths.Keys) {
     Add-Problem "孤儿 meta：$(Get-RelativePath $metaPath) 没有对应的资源"
 }
 
-# ---------------------------------------------------------------- 4. 行尾
+# ---------------------------------------------------------------- 5. 行尾
 $textExtensions = @(
     '.cs', '.md', '.json', '.asmdef', '.asmref', '.meta', '.ps1', '.psm1',
     '.yml', '.yaml', '.txt', '.xml', '.sample', '.csproj', '.slnx'
 )
 $textFileNames = @('.editorconfig', '.gitattributes', '.gitignore')
-if (Test-Path -LiteralPath (Join-Path $root '.git')) {
-    $tracked = @(git -C $root -c core.quotepath=false ls-files)
+if (Test-Path -LiteralPath (Join-Path $repoRoot '.git')) {
+    $tracked = @(git -C $repoRoot -c core.quotepath=false ls-files)
     if ($LASTEXITCODE -ne 0) {
         Add-Problem 'git ls-files 失败，无法检查行尾'
     }
     foreach ($path in $tracked) {
         if ([string]::IsNullOrWhiteSpace($path)) { continue }
-        $full = Join-Path $root $path
+        $full = Join-Path $repoRoot $path
         if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
         $extension = [System.IO.Path]::GetExtension($path).ToLowerInvariant()
         $fileName = [System.IO.Path]::GetFileName($path)
@@ -199,17 +226,22 @@ if (Test-Path -LiteralPath (Join-Path $root '.git')) {
     Add-Warning '不在 git 仓库内，跳过行尾检查'
 }
 
-# ---------------------------------------------------------------- 5. Markdown 链接
+# ---------------------------------------------------------------- 6. Markdown 链接
+# 包根的使用方文档 + 仓库根的维护向文档：链接一律相对各自文件所在目录解析。
 $markdownFiles = @(
     Join-Path $root 'README.md'
-    Join-Path $root 'AGENTS.md'
-    Join-Path $root 'CLAUDE.md'
+    Join-Path $root 'CHANGELOG.md'
+    Join-Path $repoRoot 'README.md'
+    Join-Path $repoRoot 'AGENTS.md'
+    Join-Path $repoRoot 'CLAUDE.md'
 )
-$documentationRoot = Join-Path $root 'Documentation~'
-if (Test-Path -LiteralPath $documentationRoot) {
-    $markdownFiles += @(Get-ChildItem -LiteralPath $documentationRoot -Recurse -File -Filter '*.md' |
-        ForEach-Object { $_.FullName })
+foreach ($scanRoot in @((Join-Path $root 'Documentation~'), (Join-Path $root 'Samples~'))) {
+    if (Test-Path -LiteralPath $scanRoot) {
+        $markdownFiles += @(Get-ChildItem -LiteralPath $scanRoot -Recurse -File -Filter '*.md' |
+            ForEach-Object { $_.FullName })
+    }
 }
+$markdownFiles = @($markdownFiles | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -Unique)
 
 foreach ($markdown in $markdownFiles) {
     if (-not (Test-Path -LiteralPath $markdown)) { continue }
@@ -232,7 +264,7 @@ foreach ($markdown in $markdownFiles) {
     }
 }
 
-# ---------------------------------------------------------------- 6. CHANGELOG
+# ---------------------------------------------------------------- 7. CHANGELOG
 $changelogPath = Join-Path $root 'CHANGELOG.md'
 if (-not (Test-Path -LiteralPath $changelogPath)) {
     Add-Problem '缺少 CHANGELOG.md'
@@ -246,7 +278,7 @@ if (-not (Test-Path -LiteralPath $changelogPath)) {
     }
 }
 
-# ---------------------------------------------------------------- 7. Samples 登记
+# ---------------------------------------------------------------- 8. Samples 登记
 $samplesRoot = Join-Path $root 'Samples~'
 $registeredSamples = @()
 if ($null -ne $manifest -and $null -ne $manifest.samples) {

@@ -4,10 +4,6 @@
 > **适用范围**：以 UPM 包（或插件 / SDK）形式分发、被多个 Unity 项目引用的库。**不是**单个游戏项目的开发规范——两者的差异见 §1.1，重叠部分（命名、注释、GC、异步、日志、提交纪律）仍适用。
 > **优先级**：项目根 `AGENTS.md` > 本文件；子目录 `AGENTS.md` 再覆盖项目根。冲突以更具体的文件为准。
 > **写法约束**：只写「可判定的命令」或「可复查的事实」；不写会随开发增长的量（例数、成员数、行数）。
->
-> **本仓（XWorld）形态**：仓库根**就是**包根（`package.json` 在仓库根），没有「包外」可放维护向文件。
-> 因此维护向文件（`AGENTS.md`、`CLAUDE.md`、`Tools/`）留在包根并显式登记为例外，`Documentation~` 与
-> `Samples~` 仍靠末尾的 `~` 让 Unity 不导入。项目槽位填在 `AGENTS.md` §12；与本文冲突时以 `AGENTS.md` 为准。
 
 ## 1. 适用范围
 
@@ -45,7 +41,6 @@
 
 - `package.json` 必填：`name`（反域名）、`version`（SemVer）、`unity`（最低版本）、`displayName`、`description`；`samples` 可选（有示例时每项必含 `displayName` / `path`）；`dependencies` 在 UPM 不支持 Git URL 时留空，第三方依赖走文档 + 使用方 `manifest.json`。
 - 包顶层只放 Runtime / Editor、`Samples~`、`Documentation~`、`README.md`、`CHANGELOG.md`、`LICENSE.md`、`package.json`；Tests 是否随包见下一条；DevTools、CI 脚本、内部设计文档**默认**放包外。
-  本仓是「仓库根即包根」，没有包外：`AGENTS.md` / `CLAUDE.md` / `Tools/` 放包根，属已登记的例外（见 `AGENTS.md` §3），不再新增同类例外。
 - `Documentation~` 与 `Samples~` 末尾的 `~` 让 Unity 不导入：前者随包供离线阅读，后者经 Package Manager 的 Samples 页签导入（**不参与 Unity 常规编译**）。
 - 打包前用 `npm pack --dry-run` 核对文件清单：DevTools、`.github` 不进包；Tests **二选一**——随包（消费方在 `manifest.json` 的 `testables` 里启用）或用 `.npmignore` 排除，把选择写进项目槽位；所有 `.meta` 必须随包。
 - 版本号只在 `package.json` 一处维护；CHANGELOG 按「新增 / 修复 / 破坏性变更（迁移表）」分节，与版本号同步。

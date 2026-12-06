@@ -4,53 +4,54 @@
 > `CLAUDE.md` 只是兼容入口，不再持有规则正文——新增或修改规则一律写进本文件。
 > 指令优先级：系统 / 开发者 / 用户 > 本文件 > 更具体目录下的 `AGENTS.md`。本文件不覆盖前三者。
 > **写法约束：规则只写「可判定的命令」或「可复查的事实」；不写会随开发增长的量（例数、成员数、行数），抄进来必然过期。**
-> **插件通用规范**：可移植判据在 `Documentation~/UnityConventions.md`（Unity 插件 / UPM 包开发模板，自 XFramework 复制而来）；本文件只写本项目的事实、覆盖与槽位填充，两者冲突以本文件为准。
+> **插件通用规范**：可移植判据在 `Assets/XWorld/Documentation~/UnityConventions.md`（Unity 插件 / UPM 包开发模板，自 XFramework 复制而来）；本文件只写本项目的事实、覆盖与槽位填充，两者冲突以本文件为准。
 
 ## 0. 速读：开工前只做三件事
 
-1. **读**：`README.md`（包级入口）→ `Documentation~/index.md`（离线文档索引）→ 目标模块的 `Runtime/<模块>/README.md`（用法、已知限制、设计取舍）。
+1. **读**：`Assets/XWorld/README.md`（包级入口）→ `Assets/XWorld/Documentation~/index.md`（离线文档索引）→ 目标模块的 `Runtime/<模块>/README.md`（用法、已知限制、设计取舍）；需要本仓工程事实时再看仓库根 `README.md`。
 2. **计划**：编码前先给方案与**原子提交拆分**（每个提交一条可执行的验证命令），获用户确认后再动手。计划批准即授权本阶段的全部提交，两类例外见 §10。
-3. **验证**：结构门禁 `pwsh -File Tools/check-package.ps1`（清单 / 程序集 / `.meta` / 行尾 / 包内链接 / 示例登记）；编译与测试需要宿主工程，命令与前提见 §9（**本仓尚无宿主工程，槽位待填**）。
+3. **验证**：结构门禁 `pwsh -File Tools/check-package.ps1`（清单 / 程序集 / `.meta` / 行尾 / 包内链接 / 示例登记）；编译与测试用 `pwsh -File Tools/run-tests.ps1 -ProjectPath .`——batchmode 打开本仓工程，命令与前提见 §9。
 
 三件不要做：不自动 `git push`；不擅自改公开 API / 破坏性变更；使用方文档不引用本仓维护向文件（§10 包边界）。
 
 ## 1. 项目定位
 
 - 本仓是 **Unity 插件包**，以 `com.venusy609.xworld` 供其他 Unity 工程引入，**不包含具体游戏内容**。
-- **仓库根就是包根**：`package.json` 在仓库根。这是与 XFramework 最大的形态差异——那边仓库根是一个完整 Unity 工程、包在 `Assets/XFramework/`，`Documentation/` 与 `Tools/` 天然在包外；本仓没有包外空间，维护向文件只能留在包根并登记（§3）。
+- **仓库根是 Unity 工程，包在 `Assets/XWorld/`**：`package.json` 在 `Assets/XWorld/`；形态与 XFramework 一致（那边包在 `Assets/XFramework/`）。开发时直接用 Unity 打开仓库根即可编译、调试与跑测试；消费方安装地址必须带 `?path=Assets/XWorld`。
+- 本文中**「包根」一律指 `Assets/XWorld/`**，「仓库根」指工程根；两者的区别见 §3。
 - **不预设 GamePlay 架构**：只提供正交的基础设施与编排原语，不为使用方决定实体模型、生命周期树、时间模型或状态管理方式。
 - Unity：`package.json` 的 `unity` 字段是**最低版本**（6000.3）；开发 / 验证版本是另一件事，槽位见 §12。
-- API 兼容级别 `.NET Standard 2.1`；序列化模式 Force Text（宿主工程侧）。
+- API 兼容级别 `.NET Standard 2.1`；序列化模式 Force Text（本仓 `ProjectSettings/EditorSettings.asset` 已设，消费方工程自理）。
 - 运行时全部代码属于**单一 asmdef** `Venusy609.XWorld`；编辑器 `Venusy609.XWorld.Editor`；测试 `Venusy609.XWorld.Tests` / `Venusy609.XWorld.Editor.Tests`。
 - 第三方依赖**不写进** `package.json` 的 `dependencies`（UPM 不支持 Git URL）：依赖版本的唯一真相是 `README.md` 的「第三方依赖」表，消费方在 `Packages/manifest.json` 安装。**开发环境依赖 ≠ 包依赖**（判据：消费方不装它能否编译与运行）。
 
 ## 2. 总体原则
 
-- **设计与编码原则**（原子化、避免臆测、单一职责 / 组合优于继承、不预设使用方架构）见 `Documentation~/UnityConventions.md` §4。
+- **设计与编码原则**（原子化、避免臆测、单一职责 / 组合优于继承、不预设使用方架构）见 `Assets/XWorld/Documentation~/UnityConventions.md` §4。
 - **性能与 GC**：本仓硬约束见 §5（同模板 §5）。
 - **测试**：逻辑完成即写单元测试并给出验证方式；阶段收尾跑全量，门禁是「全量 0 失败」，**不写固定例数**。通用判据见模板 §9。
-- **文档分层**：使用方文档（`README.md`、`Documentation~/`、模块 README）与维护向记录（本文件、`Tools/`、CHANGELOG 的取舍说明）分开，一处只写一份真相；判据见模板 §10。
+- **文档分层**：使用方文档（`Assets/XWorld/README.md`、`Assets/XWorld/Documentation~/`、模块 README）与维护向记录（本文件、仓库根 `README.md`、`Tools/`、CHANGELOG 的取舍说明）分开，一处只写一份真相；判据见模板 §10。
 - **公开 API 基线**：模块出现后，Runtime 与 Editor 各一份基线（含非 sealed 类的 `protected` 扩展点）；公开面变了而基线没变即红——机器只说「变了」，判断归人。更新模式只写盘、永不给绿灯。见 §8。
 
 ## 3. 目录与程序集
 
-包顶层只放：`Runtime/`、`Editor/`、`Tests/`、`Samples~/`、`Documentation~/`、`README.md`、`CHANGELOG.md`、`LICENSE.md`、`Third Party Notices.md`、`package.json`。
+**包根（`Assets/XWorld/`）的顶层**只放：`Runtime/`、`Editor/`、`Tests/`、`Samples~/`、`Documentation~/`、`README.md`、`CHANGELOG.md`、`LICENSE.md`、`Third Party Notices.md`、`package.json`。以下是包内资源，都需要 `.meta`。
 
-**已登记的例外**（仓库根即包根，没有包外可放）：`AGENTS.md`、`CLAUDE.md`、`Tools/`，以及 `.editorconfig` / `.gitattributes` / `.gitignore` 这类点文件。新增同类例外要先写进本节，否则视为违规。
+**仓库根（包外，不入包）**：`Assets/`、`Packages/`、`ProjectSettings/`、`Tools/`、`AGENTS.md`、`CLAUDE.md` 与 `.editorconfig` / `.gitattributes` / `.gitignore` 这类点文件。这些文件不被 Unity 当作包内容，**不需要 `.meta`**；`Library/`、`Logs/`、`UserSettings/`、临时与构建产物由 `.gitignore` 排除。包内不放维护向文件（维护向内容一律留在仓库根）。
 
 - `Runtime/<模块>/` + 命名空间 `Venusy609.XWorld.<模块>` + 中文 README（使用向）。新模块清单一节见模板 §13。
 - **单一 asmdef 时 `internal` 不是编译边界**：模块之间不得引用彼此的 `Internal` 命名空间；跨模块共享设施抽独立模块并给公开面（测试与 Editor 经 `InternalsVisibleTo` 不受此限）。
 - **可选 SDK 类型不出中立面**：第三方包类型只出现在各自的适配命名空间 / 目录（同模板 §3）。
 - 测试：`Tests/Editor`、`Tests/Runtime` 各一个 asmdef（**每个 Tests 根一个，不按模块新建**），`optionalUnityReferences: ["TestAssemblies"]`。
 - 示例：`Samples~/<名字>/`，且必须在 `package.json` 的 `samples` 数组登记（`displayName` / `description` / `path`）后才出现在 Package Manager 的 Samples 页签；**未登记的目录不显示但会随包分发**。示例不参与 Unity 常规编译，只许使用公开 API。
-- `Documentation~/` 与 `Samples~/` 末尾的 `~` 让 Unity 不导入；这两棵树下**不需要 `.meta`**，`Tools/` 则与包内代码一样需要。
-- 编辑器菜单路径统一 `Tools/XWorld/<功能>`；开发工具与示例导入菜单若不属于包，放包根 `Tools/` 并在 §3 登记。
+- `Documentation~/` 与 `Samples~/` 末尾的 `~` 让 Unity 不导入；这两棵树下**不需要 `.meta`**，`Tools/` 在仓库根、也不在 Unity 资源树里，同样不需要 `.meta`。
+- 编辑器菜单路径统一 `Tools/XWorld/<功能>`；开发工具与示例导入菜单若不属于包，放仓库根 `Tools/`（维护脚本目录）。
 
 ## 4. 编码规范
 
 - 通用判据（命名与缩写大小写、Allman / `#region` / using 排序、XML 注释与 cref 四个坑、默认 `internal` + `InternalsVisibleTo`）见模板 §4。
 - 本仓补充：缩进 4 空格、行尾 LF 由 `.editorconfig` / `.gitattributes` 定，**判据是 `git ls-files --eol`，不是 `git status`**；公开成员必须有 `<summary>`，注释用中文。
-- 本仓暂无命名与边界守卫测试（无宿主工程、无分析器）；引入第一个模块时补上（§9 槽位）。
+- 本仓暂无命名与边界守卫测试（无分析器）；引入第一个模块时补上（§9 槽位）。编译器是 Unity 6000.4.5f1 自带的 Roslyn，`Tools/run-tests.ps1` 可给出编译错误。
 
 ## 5. 性能与 GC
 
@@ -87,15 +88,15 @@
    pwsh -File Tools/check-package.ps1
    ```
 
-   检查：`package.json` 必填字段与 SemVer / `unity` 版本；asmdef 可解析且引用指向本包内的程序集；除 `~` 目录与点开头条目外的资源都有 `.meta` 且没有孤儿 `.meta`；已跟踪文本文件是 LF；`README.md` / `AGENTS.md` / `Documentation~/` 的相对链接能落盘；`Samples~/` 下的示例已登记。非 0 退出即门禁红。
+   检查：`package.json` 必填字段与 SemVer / `unity` 版本；asmdef 可解析且引用指向本包内的程序集；包内资源（除 `~` 目录与点开头条目）都有 `.meta` 且没有孤儿 `.meta`；已跟踪文本文件是 LF；`Assets/XWorld/README.md`、`Assets/XWorld/Documentation~/`、仓库根 `README.md` / `AGENTS.md` 的相对链接能落盘；`Samples~/` 下的示例已登记。非 0 退出即门禁红。
 
-2. **编译与测试（需要宿主工程，未实测——本仓尚无宿主）**：
+2. **编译与测试（本仓工程即宿主）**：
 
    ```powershell
-   pwsh -File Tools/run-tests.ps1 -ProjectPath <Unity工程路径> [-Platform All|PlayMode|EditMode] [-Fixture <类名>] [-Filter <正则>]
+   pwsh -File Tools/run-tests.ps1 -ProjectPath . [-Platform All|PlayMode|EditMode] [-Fixture <类名>] [-Filter <正则>]
    ```
 
-   宿主工程前提：`Packages/manifest.json` 用 `file:` 指向本仓，并在 `testables` 里加 `com.venusy609.xworld`（否则包内 Tests 不参与编译）。推荐宿主是本仓**同级**的 `XWorld.TestRun/`——**不要**把 Unity 工程建在本仓内，仓库根即包，工程文件会被当包内容分发。
+   本仓根就是 Unity 工程：`Assets/XWorld` 被当作包导入，`Packages/manifest.json` 的 `testables` 已含 `com.venusy609.xworld`，测试随仓编译。验证其它宿主工程时才传 `-ProjectPath <工程>`，该工程需以 `file:` 指向 `Assets/XWorld` 并在 `testables` 登记本包。
    `-Fixture` 按类名精确匹配（内部用 `\.<类名>\.` 的转义点锚定）；`-Filter` 是 Unity 的正则语义，不是子串匹配。
 
 - 门禁判据：全量 0 失败；不写固定例数。PlayMode 下所有用例共享一个 player 实例，**每个 fixture 必须复位它触碰的静态门面**。
@@ -110,16 +111,16 @@
 - **提交前**用 `git status --short` 核未跟踪项——Unity 回写的 `.meta`（含目录级）漏 `git add` 没有任何机械信号。
 - **CHANGELOG**：每个用户可见变更（功能 / 修复 / 行为变化）在 `CHANGELOG.md` 记一条——日期、改了什么、为什么（根因）、实测证据；破坏性变更进迁移表。
 - **提交拆分与授权**：计划阶段定死原子提交边界与每个提交的验证命令；计划批准即授权本阶段全部提交，跑绿即提交，不逐次请示。**两类例外必须单独确认**：公开 API 变更、破坏性变更；需要用户裁定的设计取舍同样停下。
-- **包边界**：使用方章节（README 的安装 / 依赖 / 模块索引 / 测试、`Documentation~/`、模块 README、源码 XML 注释）不引用本仓维护向文件（`AGENTS.md`、`CLAUDE.md`、`Tools/`、CHANGELOG 的内部取舍说明）——要指路写成自足表述。README 的「本仓开发」小节属于维护者向，允许引用 `AGENTS.md` 与 `Tools/` 的命令，但不要在那里展开规则正文。
+- **包边界**：使用方章节（`Assets/XWorld/README.md` 的安装 / 依赖 / 模块索引 / 测试、`Documentation~/`、模块 README、源码 XML 注释）不引用本仓维护向文件（`AGENTS.md`、`CLAUDE.md`、`Tools/`、CHANGELOG 的内部取舍说明）——要指路写成自足表述。仓库根 `README.md` 属于维护者向，允许引用 `AGENTS.md` 与 `Tools/` 的命令，但不要在那里展开规则正文。
 - **规则存档**：讨论中产生可固化为长期约定的规则时，主动提示拟写入的文本，经用户确认后写入本文件；未确认不擅自修改。
 
 ## 11. 规则维护
 
-- **本文件是项目规则唯一真相**；跨项目成立的插件开发判据的唯一真相是 `Documentation~/UnityConventions.md`。本仓新增的可移植判据应同步进模板；模板改动不自动回灌本文件。
-- **落点判断（写规则前先分四层）**：跨项目成立（删掉「本仓」后句子仍成立）→ `Documentation~/UnityConventions.md`；只在本仓成立的包名 / 脚本 / 模块 / 门禁事实 → 本文件；执行顺序与命令细节 → 本文件 §0 / §9 / §10；一次性取舍与结论 → 模块 README 的「设计取舍」。
+- **本文件是项目规则唯一真相**；跨项目成立的插件开发判据的唯一真相是 `Assets/XWorld/Documentation~/UnityConventions.md`。本仓新增的可移植判据应同步进模板；模板改动不自动回灌本文件。
+- **落点判断（写规则前先分四层）**：跨项目成立（删掉「本仓」后句子仍成立）→ `Assets/XWorld/Documentation~/UnityConventions.md`；只在本仓成立的包名 / 脚本 / 模块 / 门禁事实 → 本文件；执行顺序与命令细节 → 本文件 §0 / §9 / §10；一次性取舍与结论 → 模块 README 的「设计取舍」。
 - 新增规则必须满足：可判定（有命令或测试）或可复查（有明确事实出处）。
 - 规则去重：同一事实只写一处，其余小节引用。
-- 规则变更若影响使用方行为，同步 `README.md` / 模块 README；若只影响维护者，记进本文件。
+- 规则变更若影响使用方行为，同步 `Assets/XWorld/README.md` / 模块 README；若只影响维护者，记进本文件。
 
 ## 12. 项目槽位（模板要求填写 / 核对的项）
 
@@ -127,16 +128,16 @@
 |---|---|
 | 包名 / 程序集名 | `com.venusy609.xworld` / `Venusy609.XWorld`（Editor、Tests 见 §1） |
 | 最低 Unity 版本 | `6000.3`（`package.json` 的 `unity`） |
-| 开发 / 验证 Unity 版本 | **待填**：本仓尚无宿主工程；本机可用的 Unity 为 6000.4.5f1 / 6000.3.0f1 |
+| 开发 / 验证 Unity 版本 | `6000.4.5f1`（`ProjectSettings/ProjectVersion.txt`）；本机另有 6000.3.0f1 |
 | 结构门禁命令 | `pwsh -File Tools/check-package.ps1` |
-| 测试命令 | `pwsh -File Tools/run-tests.ps1 -ProjectPath <工程>`（需宿主，未实测） |
+| 测试命令 | `pwsh -File Tools/run-tests.ps1 -ProjectPath .`（本仓工程即宿主） |
 | 公开 API 基线 | **待建立**（第一个模块落地时） |
-| 模块清单 | `README.md` 的「模块索引」（当前无模块） |
+| 模块清单 | `Assets/XWorld/README.md` 的「模块索引」（当前无模块） |
 | 未初始化豁免表 | **待建立**（第一个静态门面出现时） |
 | 日志分类清单 | **待建立**（日志模块出现时） |
-| 文档目录与分层 | `README.md`（使用方入口）/ `Documentation~/`（离线文档）/ `AGENTS.md`（维护者规则）/ `CHANGELOG.md`（变更流水） |
+| 文档目录与分层 | 仓库根 `README.md`（工程入口，维护者向）/ `Assets/XWorld/README.md`（使用方入口）/ `Assets/XWorld/Documentation~/`（离线文档）/ `AGENTS.md`（维护者规则）/ `Assets/XWorld/CHANGELOG.md`（变更流水） |
 | 编辑器菜单前缀 | `Tools/XWorld/` |
-| 示例登记 | `package.json` 的 `samples`（当前未登记：`Samples~/Example` 只有说明文件） |
+| 示例登记 | `Assets/XWorld/package.json` 的 `samples`（当前未登记：`Samples~/Example` 只有说明文件） |
 | 打包校验 | 发布前 `git ls-files` 与 `check-package.ps1` 双通道核对；`.meta` 必须随包 |
 | 平台冒烟矩阵 | **待填**（尚无需要构建的平台代码） |
 | 性能基准命令 | **待填**（尚无模块） |

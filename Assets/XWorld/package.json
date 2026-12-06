@@ -1,0 +1,19 @@
+{
+	"name": "com.venusy609.xworld",
+	"displayName": "XWorld",
+	"version": "0.2.0",
+	"unity": "6000.3",
+	"description": "XWorld 是 Unity 的插件包。包体位于仓库的 Assets/XWorld/，按 Unity 官方推荐的 UPM 包目录结构组织。",
+	"keywords": [
+		"unity",
+		"plugin"
+	],
+	"author": {
+		"name": "venusir",
+		"url": "https://github.com/venusir"
+	},
+	"license": "MIT",
+	"documentationUrl": "https://github.com/venusir/xworld/blob/main/Assets/XWorld/Documentation~/index.md",
+	"changelogUrl": "https://github.com/venusir/xworld/blob/main/Assets/XWorld/CHANGELOG.md",
+	"dependencies": {}
+}
