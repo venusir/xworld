@@ -16,14 +16,15 @@
 
 ## 1. 项目定位
 
-- 本仓是 **Unity 插件包**，以 `com.venusy609.xworld` 供其他 Unity 工程引入，**不包含具体游戏内容**。
+- 本仓是 **Unity 世界创建方案**，以 `com.venusy609.xworld` 供其他 Unity 工程引入，**不包含具体游戏内容**。底座是五个商业资产：**MapMagic 2**（程序化地形）、**Digger Pro**（地形挖洞 / 洞穴）、**MicroSplat**（地形着色）、**Enviro 3 – Sky and Weather**（天空 / 光照 / 天气）、**A\* Pathfinding Project Pro**（寻路图）。本仓提供它们之间的**编排层、数据契约与工程模板**，不重写这五个资产自身的能力。
 - **仓库根是 Unity 工程，包在 `Assets/XWorld/`**：`package.json` 在 `Assets/XWorld/`；形态与 XFramework 一致（那边包在 `Assets/XFramework/`）。开发时直接用 Unity 打开仓库根即可编译、调试与跑测试；消费方安装地址必须带 `?path=Assets/XWorld`。
 - 本文中**「包根」一律指 `Assets/XWorld/`**，「仓库根」指工程根；两者的区别见 §3。
-- **不预设 GamePlay 架构**：只提供正交的基础设施与编排原语，不为使用方决定实体模型、生命周期树、时间模型或状态管理方式。
+- **不预设 GamePlay 架构**：实体模型、生命周期树、玩法骨架与状态管理方式由使用方决定；本仓只负责**世界创建**相关的编排——构建顺序、资产间的数据契约、失效与重建调度、时间与天气的同步。
 - Unity：`package.json` 的 `unity` 字段是**最低版本**（6000.3）；开发 / 验证版本是另一件事，槽位见 §12。
 - API 兼容级别 `.NET Standard 2.1`；序列化模式 Force Text（本仓 `ProjectSettings/EditorSettings.asset` 已设，消费方工程自理）。
 - 运行时全部代码属于**单一 asmdef** `Venusy609.XWorld`；编辑器 `Venusy609.XWorld.Editor`；测试 `Venusy609.XWorld.Tests` / `Venusy609.XWorld.Editor.Tests`。
-- 第三方依赖**不写进** `package.json` 的 `dependencies`（UPM 不支持 Git URL）：依赖版本的唯一真相是 `README.md` 的「第三方依赖」表，消费方在 `Packages/manifest.json` 安装。**开发环境依赖 ≠ 包依赖**（判据：消费方不装它能否编译与运行）。
+- 第三方依赖**不写进** `package.json` 的 `dependencies`（UPM 不支持 Git URL）：依赖版本的唯一真相是 `Assets/XWorld/README.md` 的「第三方依赖」表，消费方在 `Packages/manifest.json` 安装。**开发环境依赖 ≠ 包依赖**（判据：消费方不装它能否编译与运行）。
+- 五个底座资产是**消费方自备的商业资产**：其代码与许可证不入本仓、不随包分发，版本要求记在「第三方依赖」表。对它们的引用只能出现在**可选程序集**里（§3）；没有这些资产的工程引用本包时，不得因此编译失败。
 
 ## 2. 总体原则
 
@@ -42,6 +43,7 @@
 - `Runtime/<模块>/` + 命名空间 `Venusy609.XWorld.<模块>` + 中文 README（使用向）。新模块清单一节见模板 §13。
 - **单一 asmdef 时 `internal` 不是编译边界**：模块之间不得引用彼此的 `Internal` 命名空间；跨模块共享设施抽独立模块并给公开面（测试与 Editor 经 `InternalsVisibleTo` 不受此限）。
 - **可选 SDK 类型不出中立面**：第三方包类型只出现在各自的适配命名空间 / 目录（同模板 §3）。
+- **底座资产的适配器是可选程序集**：一个资产一个程序集（`Runtime/Integrations/<资产>/`），默认不参与编译，启用方式（`defineConstraints` 开关、示例导入或独立包）写在该目录 README；适配器只做「资产 API ↔ 本仓契约」的转接，不在其中写业务编排。
 - 测试：`Tests/Editor`、`Tests/Runtime` 各一个 asmdef（**每个 Tests 根一个，不按模块新建**），`optionalUnityReferences: ["TestAssemblies"]`。
 - 示例：`Samples~/<名字>/`，且必须在 `package.json` 的 `samples` 数组登记（`displayName` / `description` / `path`）后才出现在 Package Manager 的 Samples 页签；**未登记的目录不显示但会随包分发**。示例不参与 Unity 常规编译，只许使用公开 API。
 - `Documentation~/` 与 `Samples~/` 末尾的 `~` 让 Unity 不导入；这两棵树下**不需要 `.meta`**，`Tools/` 在仓库根、也不在 Unity 资源树里，同样不需要 `.meta`。
@@ -129,6 +131,8 @@
 | 包名 / 程序集名 | `com.venusy609.xworld` / `Venusy609.XWorld`（Editor、Tests 见 §1） |
 | 最低 Unity 版本 | `6000.3`（`package.json` 的 `unity`） |
 | 开发 / 验证 Unity 版本 | `6000.4.5f1`（`ProjectSettings/ProjectVersion.txt`）；本机另有 6000.3.0f1 |
+| 渲染管线基线 | **URP**（与 6000.4.5f1 配套；MicroSplat / Enviro 3 的适配按此绑定） |
+| 底座资产版本 | **待填**：MapMagic 2 / Digger Pro / MicroSplat / Enviro 3 / A\* Pathfinding Project Pro，宿主工程导入后记录到 `Assets/XWorld/README.md` 的「底座资产」表 |
 | 结构门禁命令 | `pwsh -File Tools/check-package.ps1` |
 | 测试命令 | `pwsh -File Tools/run-tests.ps1 -ProjectPath .`（本仓工程即宿主） |
 | 公开 API 基线 | **待建立**（第一个模块落地时） |

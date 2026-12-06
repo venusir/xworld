@@ -14,6 +14,19 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 |---|---|---|
 | `https://github.com/venusir/xworld.git` | `https://github.com/venusir/xworld.git?path=Assets/XWorld` | 0.2.0 起包体位于仓库的 `Assets/XWorld/`；仓库根改为可直接用 Unity 打开的工程。子模块方式的 `file:` 路径同样要指到 `Assets/XWorld` |
 
+## [Unreleased]
+
+### Changed
+
+- **项目定位**：从「与具体游戏无关的正交基础设施与编排原语」改为「以 MapMagic 2、Digger Pro、MicroSplat、
+  Enviro 3、A\* Pathfinding Project Pro 为底座的世界创建方案」。根因：这五个资产已覆盖地形生成、挖洞、着色、
+  天空与寻路这些世界创建的重活，本包若再提供一层通用原语，既与它们重叠，也无法解决它们彼此不知道对方状态的
+  问题——真正的缺口是跨资产的依赖与失效重建。公共 API 因此以「编排契约」为主，而不是「基础设施原语」。
+  相应改写 `README.md`（新增「底座资产」表与规划说明）、仓库根 `README.md`（新增「定位」）、
+  `AGENTS.md`（§1 定位、§3 适配器为可选程序集、§12 槽位）。
+- 渲染管线基线定为 **URP**，开发版本 `6000.4.5f1`。根因：MicroSplat 与 Enviro 3 的适配按管线绑定，
+  必须先钉一条基线，否则适配器无法收敛。
+
 ## [0.2.0] - 2026-12-06
 
 ### Changed

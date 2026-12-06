@@ -5,8 +5,17 @@
 安装这个包。
 
 - 包名：`com.venusy609.xworld`
-- 开发 / 验证 Unity 版本：`6000.4.5f1`（包要求的最低版本是 `6000.3`）
+- 开发 / 验证 Unity 版本：`6000.4.5f1`（包要求的最低版本是 `6000.3`），基线渲染管线 **URP**
 - 包文档：[`Assets/XWorld/README.md`](Assets/XWorld/README.md) · [`Assets/XWorld/Documentation~/index.md`](Assets/XWorld/Documentation~/index.md)
+
+## 定位
+
+XWorld 的目标是**搭建完整游戏世界的方案**，底座是五个商业资产：MapMagic 2（程序化地形）、Digger Pro
+（地形挖洞）、MicroSplat（地形着色）、Enviro 3 – Sky and Weather（天空 / 光照 / 天气）、A\* Pathfinding Project Pro
+（寻路图）。本包提供它们之间的编排层、数据契约与可复现的构建流程，**不重写资产能力**，也不含具体游戏内容。
+
+五个资产是消费方自备的商业资产：不入本仓、不随包分发，版本要求见
+[`Assets/XWorld/README.md`](Assets/XWorld/README.md) 的「底座资产」表。
 
 ## 用 Unity 打开
 
